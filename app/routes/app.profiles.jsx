@@ -787,7 +787,9 @@ export default function Profiles() {
     if (filter === "single" && p.enableMultiPiece) return false;
     if (filter === "multi" && !p.enableMultiPiece) return false;
     if (filter === "inactive" && p.isActive) return false;
-    return p.name.toLowerCase().includes(query.trim().toLowerCase());
+    // Matches the name or the profile ID (full or partial, e.g. pasted from a product's metafield)
+    const q = query.trim().toLowerCase();
+    return p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q);
   }), [profiles, filter, query]);
 
   // ---- section rows ----
@@ -983,7 +985,7 @@ export default function Profiles() {
                 {tab("multi", "Multi-piece")}
                 {tab("inactive", "Inactive")}
               </div>
-              <input className="cc-search" placeholder="Search profiles" aria-label="Search profiles" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input className="cc-search" placeholder="Search by name or ID" aria-label="Search profiles by name or ID" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
             {profiles.length === 0 ? (
               <EmptyState
