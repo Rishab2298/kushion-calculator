@@ -230,7 +230,7 @@ CushionCalculator.prototype.handleFileSelect = function(file) {
 
   // Validate file size
   if (file.size > CushionCalculator.MAX_FILE_SIZE) {
-    this.showAttachmentError('File too large. Maximum size is 2MB.');
+    this.showAttachmentError('File too large. Maximum size is 10MB.');
     return;
   }
 
@@ -299,25 +299,33 @@ CushionCalculator.prototype.uploadAttachment = async function(file) {
   uploading.style.display = 'flex';
 
   try {
-    // Convert file to base64
-    var base64Data = await this.fileToBase64(file);
-
-    var response = await fetch('/apps/cushion-api/upload-attachment', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        shop: this.shopDomain,
-        fileName: file.name,
-        fileType: file.type,
-        fileData: base64Data
-      })
+    // 1. Get a staged upload target (only file metadata goes through the app proxy)
+    var staged = await this.postAttachmentApi({
+      step: 'stage',
+      shop: this.shopDomain,
+      fileName: file.name,
+      fileType: file.type,
+      fileSize: file.size
     });
 
-    var result = await response.json();
+    // 2. Upload the file straight to Shopify's staged upload storage
+    var formData = new FormData();
+    staged.parameters.forEach(function(param) {
+      formData.append(param.name, param.value);
+    });
+    formData.append('file', file);
 
-    if (!response.ok || !result.success) {
-      throw new Error(result.error || 'Upload failed');
+    var uploadResponse = await fetch(staged.url, { method: 'POST', body: formData });
+    if (!uploadResponse.ok) {
+      throw new Error('Failed to upload file. Please try again.');
     }
+
+    // 3. Register the uploaded file in Shopify Files and get its CDN URL
+    var result = await this.postAttachmentApi({
+      step: 'finalize',
+      shop: this.shopDomain,
+      resourceUrl: staged.resourceUrl
+    });
 
     this.attachmentUrl = result.fileUrl;
     this.attachmentFileName = file.name;
@@ -341,13 +349,20 @@ CushionCalculator.prototype.uploadAttachment = async function(file) {
   }
 };
 
-CushionCalculator.prototype.fileToBase64 = function(file) {
-  return new Promise(function(resolve, reject) {
-    var reader = new FileReader();
-    reader.onload = function() { resolve(reader.result); };
-    reader.onerror = function(error) { reject(error); };
-    reader.readAsDataURL(file);
+CushionCalculator.prototype.postAttachmentApi = async function(payload) {
+  var response = await fetch('/apps/cushion-api/upload-attachment', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
   });
+
+  var result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.error || 'Upload failed');
+  }
+
+  return result;
 };
 
 CushionCalculator.prototype.updateInstructionsValue = function() {

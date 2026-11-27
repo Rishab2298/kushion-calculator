@@ -57,7 +57,7 @@ function CushionCalculator(calcRoot) {
 
 // Static constants
 CushionCalculator.TIER_LABELS = { none: '', low: '$', medium: '$$', high: '$$$' };
-CushionCalculator.MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
+CushionCalculator.MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 CushionCalculator.ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/jpg'];
 
 CushionCalculator.prototype.init = async function() {
