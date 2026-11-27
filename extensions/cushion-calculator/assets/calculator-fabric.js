@@ -540,7 +540,11 @@ CushionCalculator.prototype.loadPaginatedFabrics = async function() {
     this.browserFabricsData = data.fabrics;
 
     if (data.fabrics.length === 0) {
-      grid.innerHTML = '<div class="kraft2026zion-fabric-browser-empty">' + (searchVal ? 'No fabrics match your search' : 'No fabrics found') + '</div>';
+      grid.innerHTML = '<div class="kraft2026zion-fabric-browser-empty">' +
+        (searchVal
+          ? '<strong>No fabrics match your search</strong><span>Try a different name or clear the filters.</span>'
+          : '<strong>No fabrics found</strong><span>Try clearing the filters.</span>') +
+        '</div>';
     } else {
       var browserSelectedFabric = this.browserSelectedFabric;
       grid.innerHTML = data.fabrics.map(function(f) {
@@ -561,7 +565,7 @@ CushionCalculator.prototype.loadPaginatedFabrics = async function() {
     }
 
     var pagination = data.pagination;
-    document.getElementById('pagination-info-' + blockId).textContent = pagination.page + ' / ' + pagination.totalPages;
+    document.getElementById('pagination-info-' + blockId).textContent = pagination.page + ' / ' + Math.max(1, pagination.totalPages);
     document.getElementById('pagination-prev-' + blockId).disabled = !pagination.hasPrev;
     document.getElementById('pagination-next-' + blockId).disabled = !pagination.hasNext;
 
