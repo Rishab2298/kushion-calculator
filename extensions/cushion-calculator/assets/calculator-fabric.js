@@ -498,12 +498,15 @@ CushionCalculator.prototype.loadPaginatedFabrics = async function() {
 
   if (!loading || !content || !grid) return;
 
+  // Ignore responses from older requests (e.g. while typing in search)
+  var requestId = this.browserRequestId = (this.browserRequestId || 0) + 1;
+
   loading.style.display = 'block';
   if (content.parentElement) content.parentElement.style.display = 'none';
 
   try {
     var isMobile = window.innerWidth <= 600;
-    var params = new URLSearchParams({ shop: this.shopDomain, page: this.browserCurrentPage, limit: isMobile ? 21 : 50 });
+    var params = new URLSearchParams({ shop: this.shopDomain, page: this.browserCurrentPage, limit: isMobile ? 24 : 42 });
 
     if (this.browserCurrentCategoryId && this.browserCurrentCategoryId !== 'all') {
       params.append('categoryId', this.browserCurrentCategoryId);
@@ -514,7 +517,10 @@ CushionCalculator.prototype.loadPaginatedFabrics = async function() {
     var colorVal = document.getElementById('filter-color-' + blockId).value;
     var materialVal = document.getElementById('filter-material-' + blockId).value;
     var sortVal = document.getElementById('filter-sort-' + blockId).value;
+    var searchEl = document.getElementById('filter-search-' + blockId);
+    var searchVal = searchEl ? searchEl.value.trim() : '';
 
+    if (searchVal) params.append('search', searchVal);
     if (brandVal) params.append('brandId', brandVal);
     if (patternVal) params.append('patternId', patternVal);
     if (colorVal) params.append('colorId', colorVal);
@@ -530,10 +536,11 @@ CushionCalculator.prototype.loadPaginatedFabrics = async function() {
     if (!response.ok) throw new Error('Failed to load fabrics');
 
     var data = await response.json();
+    if (requestId !== this.browserRequestId) return;
     this.browserFabricsData = data.fabrics;
 
     if (data.fabrics.length === 0) {
-      grid.innerHTML = '<div class="kraft2026zion-fabric-browser-empty">No fabrics found</div>';
+      grid.innerHTML = '<div class="kraft2026zion-fabric-browser-empty">' + (searchVal ? 'No fabrics match your search' : 'No fabrics found') + '</div>';
     } else {
       var browserSelectedFabric = this.browserSelectedFabric;
       grid.innerHTML = data.fabrics.map(function(f) {
@@ -567,6 +574,7 @@ CushionCalculator.prototype.loadPaginatedFabrics = async function() {
     }
 
   } catch (error) {
+    if (requestId !== this.browserRequestId) return;
     console.error('Error loading paginated fabrics:', error);
     loading.style.display = 'none';
     content.parentElement.style.display = 'flex';
@@ -607,6 +615,9 @@ CushionCalculator.prototype.resetBrowserFilters = function() {
   document.getElementById('filter-color-' + blockId).value = '';
   document.getElementById('filter-material-' + blockId).value = '';
   document.getElementById('filter-sort-' + blockId).value = 'priceTier-asc';
+  var searchEl = document.getElementById('filter-search-' + blockId);
+  if (searchEl) searchEl.value = '';
+  clearTimeout(this.browserSearchTimer);
   this.browserCurrentPage = 1;
 };
 
@@ -674,6 +685,27 @@ CushionCalculator.prototype.setupFabricBrowserEventListeners = function() {
       self.loadPaginatedFabrics();
     });
   });
+
+  // Search: debounced, combined with the active filters (AND)
+  var searchInput = document.getElementById('filter-search-' + blockId);
+  if (searchInput) {
+    var runSearch = function() {
+      clearTimeout(self.browserSearchTimer);
+      self.browserCurrentPage = 1;
+      self.loadPaginatedFabrics();
+    };
+    searchInput.addEventListener('input', function() {
+      clearTimeout(self.browserSearchTimer);
+      self.browserSearchTimer = setTimeout(runSearch, 300);
+    });
+    // Enter searches immediately and must not submit the surrounding product form
+    searchInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runSearch();
+      }
+    });
+  }
 
   if (resetBtn) resetBtn.addEventListener('click', function() {
     self.resetBrowserFilters();
