@@ -458,6 +458,7 @@ CushionCalculator.prototype.openFabricBrowserPopup = function(categoryId, catego
 
   this.resetBrowserFilters();
   this.loadLookupData(categoryId);
+  this.lockPageScroll();
   document.getElementById('fabric-browser-overlay-' + blockId).style.display = 'flex';
   this.loadPaginatedFabrics();
 };
@@ -486,6 +487,28 @@ CushionCalculator.prototype.loadLookupData = async function(categoryId) {
 CushionCalculator.prototype.closeFabricBrowserPopup = function() {
   document.getElementById('fabric-browser-overlay-' + this.blockId).style.display = 'none';
   this.browserSelectedFabric = null;
+  this.unlockPageScroll();
+};
+
+// Stop the product page behind the modal from scrolling. Pads the body by the
+// removed scrollbar's width so the page doesn't shift sideways.
+CushionCalculator.prototype.lockPageScroll = function() {
+  var root = document.documentElement;
+  if (root.classList.contains('kraft2026zion-modal-open')) return;
+  var scrollbarWidth = window.innerWidth - root.clientWidth;
+  this.savedBodyPaddingRight = document.body.style.paddingRight;
+  if (scrollbarWidth > 0) {
+    document.body.style.paddingRight = (parseFloat(getComputedStyle(document.body).paddingRight) || 0) + scrollbarWidth + 'px';
+  }
+  root.classList.add('kraft2026zion-modal-open');
+  this.pageScrollLocked = true;
+};
+
+CushionCalculator.prototype.unlockPageScroll = function() {
+  if (!this.pageScrollLocked) return;
+  document.documentElement.classList.remove('kraft2026zion-modal-open');
+  document.body.style.paddingRight = this.savedBodyPaddingRight || '';
+  this.pageScrollLocked = false;
 };
 
 CushionCalculator.prototype.loadPaginatedFabrics = async function() {
